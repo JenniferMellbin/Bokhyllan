@@ -57,6 +57,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.example.bokhyllan.ui.theme.Terracotta
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+
+
 
 // Rutt till bokhyllans huvudskärm.
 @Serializable
@@ -217,9 +225,17 @@ fun BookDetailScreen(
             ) {
                 Text("Spara anteckning")
             }
-            // Anropar funktionen för att ta bort boken.
-            Button(onClick = onDelete) {
-                Text("Ta bort")
+            // Knapp för att ta bort den valda boken.
+            Button(
+                onClick = onDelete,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Terracotta,
+                    contentColor = ForestGreen
+                )
+            ) {
+                Text("Ta bort boken")
             }
         }
     }
@@ -288,7 +304,8 @@ fun StatCard(
         onNewTitleChange: (String) -> Unit,
         onAdd: () -> Unit,
         onBookClick: (Int) -> Unit,
-        onAboutClick: () -> Unit
+        onAboutClick: () -> Unit,
+        onApiBookClick: (ApiBook) -> Unit
     ) {
         Column(
             modifier = Modifier
@@ -337,20 +354,96 @@ fun StatCard(
                 )
             }
 
-            // Textfält där användaren skriver bokens titel.
+            // Sökfält där användaren skriver bokens titel.
             OutlinedTextField(
                 value = state.newTitle,
                 onValueChange = onNewTitleChange,
-                label = { Text("Ny bok") },
-
-                // Bestämmer textfältets färger.
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Sök efter en bok") },
+                placeholder = { Text("Titel eller författare...") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.Black,
-                    unfocusedTextColor = Color.Black,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White
+                    focusedTextColor = ForestGreen,
+                    unfocusedTextColor = ForestGreen,
+                    focusedContainerColor = WarmWhite,
+                    unfocusedContainerColor = WarmWhite,
+                    focusedBorderColor = ForestGreen,
+                    unfocusedBorderColor = Sand
                 )
             )
+            // Visar en laddningssymbol medan böcker hämtas.
+            if (state.isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .size(24.dp),
+                    color = ForestGreen
+                )
+            }
+
+// Visar ett felmeddelande om sökningen misslyckas.
+            state.errorMessage?.let { message ->
+                Text(
+                    text = message,
+                    color = Color.Red,
+                    fontSize = 14.sp
+                )
+            }
+
+// Visar bokförslag från Open Library.
+            if (state.searchResults.isNotEmpty()) {
+
+                Text(
+                    text = "Sökförslag",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ForestGreen,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(state.searchResults) { apiBook ->
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onApiBookClick(apiBook)
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = WarmWhite
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp)
+                            ) {
+                                // Visar bokens titel.
+                                Text(
+                                    text = apiBook.title,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = ForestGreen
+                                )
+
+                                // Visar bokens författare.
+                                Text(
+                                    text = apiBook.authors.joinToString(", ")
+                                        .ifBlank { "Okänd författare" },
+                                    fontSize = 14.sp,
+                                    color = ForestGreen
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             // Knapp som anropar funktionen för att lägga till en bok.
             Button(onClick = onAdd) {
@@ -415,21 +508,13 @@ fun StatCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // Visar bokens ikon.
-                            Box(
+                            // Visar bokens omslagsbild.
+                            BookCover(
+                                coverId = book.coverId,
                                 modifier = Modifier
-                                    .size(64.dp)
-                                    .background(
-                                        LightSage,
-                                        RoundedCornerShape(12.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "📖",
-                                    fontSize = 30.sp
-                                )
-                            }
+                                    .width(64.dp)
+                                    .height(96.dp)
+                            )
 
                             // Visar information om boken.
                             Column(
@@ -515,7 +600,12 @@ fun StatCard(
                                 onAdd = { viewModel.addBook() },
                                 // Navigerar till bokskärmen och skickar med bokens id.
                                 onBookClick = { id -> navController.navigate(BookRoute(bookId = id)) },
-                                onAboutClick = { navController.navigate(AboutRoute) }
+                                onAboutClick = { navController.navigate(AboutRoute) },
+
+// Lägger till boken som användaren valt.
+                                onApiBookClick = { apiBook ->
+                                    viewModel.addBookFromApi(apiBook)
+                                }
                             )
                         }
 
@@ -581,3 +671,34 @@ fun StatCard(
                     }
                 }
             }
+
+// Visar bokens omslagsbild eller en bokikon.
+@Composable
+fun BookCover(
+    coverId: Int?,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(LightSage),
+        contentAlignment = Alignment.Center
+    ) {
+
+        // Visar en bokikon som reserv.
+        Text(
+            text = "📖",
+            fontSize = 30.sp
+        )
+
+        // Hämtar omslagsbilden om ett omslagsid finns.
+        if (coverId != null) {
+            AsyncImage(
+                model = "https://covers.openlibrary.org/b/id/$coverId-M.jpg?default=false",
+                contentDescription = "Bokens omslag",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
+    }
+}
