@@ -49,7 +49,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.SnackbarResult
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets
-
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 // Rutt till bokhyllans huvudskärm.
 @Serializable
@@ -66,12 +73,18 @@ object AboutRoute
 fun BookDetailScreen(
     book: Book?,
     onToggleRead: (Int) -> Unit,
+    onSaveNotes: (String) -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit
 ) {
 
     Column(
         modifier = Modifier
+            .fillMaxSize()
+            .background(Cream)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
             .fillMaxSize()
             .background(Cream)
             .statusBarsPadding()
@@ -87,17 +100,122 @@ fun BookDetailScreen(
         if (book == null) {
             Text("Boken finns inte på hyllan")
         } else {
-
-            // Visar bokens information om boken finns.
-            Text(book.title)
-            Text("Författare: ${book.author}")
-            // Visar en kryssruta för att markera boken som läst.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = book.read,
-                    onCheckedChange = { onToggleRead(book.id) }
+// Kommer ihåg anteckningen medan användaren skriver.
+            var notes by rememberSaveable(book.id) {
+                mutableStateOf(book.notes)
+            }
+            // Visar en tillfällig plats för bokens omslagsbild.
+            Box(
+                modifier = Modifier
+                    .width(160.dp)
+                    .height(220.dp)
+                    .background(
+                        color = LightSage,
+                        shape = RoundedCornerShape(16.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "📖",
+                    fontSize = 64.sp
                 )
-                Text("Läst")
+            }
+            // Visar bokens information om boken finns.
+            // Visar bokens titel.
+            Text(
+                text = book.title,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = ForestGreen,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+// Visar bokens författare.
+            Text(
+                text = "Författare: ${book.author}",
+                fontSize = 18.sp,
+                color = ForestGreen,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            // Visar bokens lässtatus i ett kort.
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (book.read) LightSage else WarmWhite
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Ändrar bokens lässtatus.
+                    Checkbox(
+                        checked = book.read,
+                        onCheckedChange = { onToggleRead(book.id) }
+                    )
+
+                    Column {
+                        Text(
+                            text = if (book.read) "Boken är läst"
+                            else "Inte läst ännu",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ForestGreen
+                        )
+
+                        Text(
+                            text = if (book.read) "Du har läst den här boken."
+                            else "Markera boken när du har läst klart.",
+                            fontSize = 13.sp,
+                            color = ForestGreen
+                        )
+                    }
+                }
+            }
+            // Visar rubriken för anteckningar.
+            Text(
+                text = "Mina anteckningar",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = ForestGreen,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp, bottom = 8.dp)
+            )
+
+// Textfält där användaren kan skriva sina tankar.
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                placeholder = {
+                    Text("Skriv dina tankar om boken...")
+                },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 4,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = WarmWhite,
+                    unfocusedContainerColor = WarmWhite,
+                    focusedTextColor = ForestGreen,
+                    unfocusedTextColor = ForestGreen,
+                    focusedBorderColor = ForestGreen,
+                    unfocusedBorderColor = Sand
+                )
+            )
+
+// Sparar anteckningen för den valda boken.
+            Button(
+                onClick = { onSaveNotes(notes) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ) {
+                Text("Spara anteckning")
             }
             // Anropar funktionen för att ta bort boken.
             Button(onClick = onDelete) {
@@ -275,6 +393,7 @@ fun StatCard(
                 )
             }
             // Visar böckerna som individuella bokkort.
+            // Visar böckerna som individuella bokkort.
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -296,11 +415,14 @@ fun StatCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // Visar en bokikon med rundad bakgrund.
+                            // Visar bokens ikon.
                             Box(
                                 modifier = Modifier
                                     .size(64.dp)
-                                    .background(LightSage, RoundedCornerShape(12.dp)),
+                                    .background(
+                                        LightSage,
+                                        RoundedCornerShape(12.dp)
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -310,7 +432,9 @@ fun StatCard(
                             }
 
                             // Visar information om boken.
-                            Column {
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text(
                                     text = book.title,
                                     fontSize = 22.sp,
@@ -324,128 +448,136 @@ fun StatCard(
                                     color = ForestGreen
                                 )
 
+                                // Visar bokens lässtatus.
                                 Text(
-                                    text = if (book.read) "✓ Läst" else "Inte läst ännu",
+                                    text = if (book.read) "✓ Läst"
+                                    else "Inte läst ännu",
                                     fontSize = 12.sp,
                                     color = ForestGreen,
                                     modifier = Modifier.padding(top = 8.dp)
                                 )
+
+                                // Visar anteckningen om det finns en.
+                                if (book.notes.isNotBlank()) {
+                                    Text(
+                                        text = "📝 ${book.notes}",
+                                        fontSize = 13.sp,
+                                        color = ForestGreen,
+                                        maxLines = 2,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    )
+                                }
                             }
-                        }
-
-                            // Visar bokens författare.
-                            Text(
-                                text = "Författare: ${book.author}",
-                                fontSize = 14.sp,
-                                color = ForestGreen
-                            )
-
-                            // Visar om boken är läst eller inte.
-                            Text(
-                                text = if (book.read) "✓ Läst" else "Inte läst ännu",
-                                fontSize = 12.sp,
-                                color = ForestGreen,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
                         }
                     }
                 }
             }
-            }
-
-
-
-    // Hanterar navigationen mellan appens skärmar.
-    @Composable
-    fun ShelfNav() {
-
-        // Skapar en NavController som hanterar navigationen.
-        val navController = rememberNavController()
-
-        // Skapar en gemensam ViewModel för skärmarna.
-        val viewModel: ShelfViewModel = viewModel()
-
-        // Hanterar appens Snackbar-meddelanden.
-        val snackbarHostState = remember { SnackbarHostState() }
-
-// Gör det möjligt att starta en coroutine.
-        val scope = rememberCoroutineScope()
-
-        // Skapar en layout som kan visa Snackbar.
-        Scaffold(
-            snackbarHost = {
-                SnackbarHost(hostState = snackbarHostState)
-            },
-            contentWindowInsets = WindowInsets(0, 0, 0, 0)
-        ) { innerPadding ->
-
-            // Bestämmer vilka skärmar som finns och vilken som visas först.
-            NavHost(
-                navController = navController,
-                startDestination = ShelfRoute,
-                modifier = Modifier.padding(innerPadding)
-            ) {
-
-                // Kopplar ShelfRoute till bokhyllans huvudskärm.
-                composable<ShelfRoute> {
-                    ShelfScreen(
-                        state = viewModel.uiState,
-                        onNewTitleChange = { viewModel.onNewTitleChange(it) },
-                        onAdd = { viewModel.addBook() },
-                        // Navigerar till bokskärmen och skickar med bokens id.
-                        onBookClick = { id -> navController.navigate(BookRoute(bookId = id)) },
-                        onAboutClick = { navController.navigate(AboutRoute) }
-                    )
-                }
-
-                composable<BookRoute> { entry ->
-
-                    // Läser rutten som innehåller bokens id.
-                    val route = entry.toRoute<BookRoute>()
-
-                    // Letar efter rätt bok i ViewModel.
-                    val book = viewModel.findBook(route.bookId)
-
-                    // Skickar den valda boken till detaljskärmen.
-                    BookDetailScreen(
-                        book = book,
-                        onToggleRead = { viewModel.toggleRead(it) },
-
-                        onDelete = {
-                            // Hämtar boken som ska tas bort.
-                            val deletedBook = viewModel.findBook(route.bookId)
-
-                            if (deletedBook != null) {
-
-                                // Sparar bokens placering i listan.
-                                val index = viewModel.uiState.books.indexOfFirst {
-                                    it.id == deletedBook.id
-                                }
-
-                                // Tar bort boken och navigerar tillbaka.
-                                viewModel.removeBook(deletedBook.id)
-                                navController.popBackStack()
-
-                                // Visar ett meddelande med möjlighet att ångra.
-                                scope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = "Boken har tagits bort",
-                                        actionLabel = "Ångra",
-                                        withDismissAction = true
-                                    )
-
-                                    // Återställer boken om användaren trycker på Ångra.
-                                    if (result == SnackbarResult.ActionPerformed) {
-                                        viewModel.restoreBook(deletedBook, index)
-                                    }
-                                }
-                            }
-                        },
-
-                        onBack = { navController.popBackStack() }
-                    )
-                }
-
-            }
         }
     }
+
+
+            // Hanterar navigationen mellan appens skärmar.
+            @Composable
+            fun ShelfNav() {
+
+                // Skapar en NavController som hanterar navigationen.
+                val navController = rememberNavController()
+
+                // Skapar en gemensam ViewModel för skärmarna.
+                val viewModel: ShelfViewModel = viewModel()
+
+                // Hanterar appens Snackbar-meddelanden.
+                val snackbarHostState = remember { SnackbarHostState() }
+
+// Gör det möjligt att starta en coroutine.
+                val scope = rememberCoroutineScope()
+
+                // Skapar en layout som kan visa Snackbar.
+                Scaffold(
+                    snackbarHost = {
+                        SnackbarHost(hostState = snackbarHostState)
+                    },
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0)
+                ) { innerPadding ->
+
+                    // Bestämmer vilka skärmar som finns och vilken som visas först.
+                    NavHost(
+                        navController = navController,
+                        startDestination = ShelfRoute,
+                        modifier = Modifier.padding(innerPadding)
+                    ) {
+
+                        // Kopplar ShelfRoute till bokhyllans huvudskärm.
+                        composable<ShelfRoute> {
+                            ShelfScreen(
+                                state = viewModel.uiState,
+                                onNewTitleChange = { viewModel.onNewTitleChange(it) },
+                                onAdd = { viewModel.addBook() },
+                                // Navigerar till bokskärmen och skickar med bokens id.
+                                onBookClick = { id -> navController.navigate(BookRoute(bookId = id)) },
+                                onAboutClick = { navController.navigate(AboutRoute) }
+                            )
+                        }
+
+                        composable<BookRoute> { entry ->
+
+                            // Läser rutten som innehåller bokens id.
+                            val route = entry.toRoute<BookRoute>()
+
+                            // Letar efter rätt bok i ViewModel.
+                            val book = viewModel.findBook(route.bookId)
+
+                            // Skickar den valda boken till detaljskärmen.
+                            BookDetailScreen(
+                                book = book,
+                                onToggleRead = { viewModel.toggleRead(it) },
+                                // Sparar anteckningen för den valda boken.
+                                onSaveNotes = { notes ->
+                                    viewModel.updateNotes(route.bookId, notes)
+
+                                    // Visar en bekräftelse när anteckningen sparats.
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            message = "Anteckningen har sparats"
+                                        )
+                                    }
+                                },
+
+                                onDelete = {
+                                    // Hämtar boken som ska tas bort.
+                                    val deletedBook = viewModel.findBook(route.bookId)
+
+                                    if (deletedBook != null) {
+
+                                        // Sparar bokens placering i listan.
+                                        val index = viewModel.uiState.books.indexOfFirst {
+                                            it.id == deletedBook.id
+                                        }
+
+                                        // Tar bort boken och navigerar tillbaka.
+                                        viewModel.removeBook(deletedBook.id)
+                                        navController.popBackStack()
+
+                                        // Visar ett meddelande med möjlighet att ångra.
+                                        scope.launch {
+                                            val result = snackbarHostState.showSnackbar(
+                                                message = "Boken har tagits bort",
+                                                actionLabel = "Ångra",
+                                                withDismissAction = true
+                                            )
+
+                                            // Återställer boken om användaren trycker på Ångra.
+                                            if (result == SnackbarResult.ActionPerformed) {
+                                                viewModel.restoreBook(deletedBook, index)
+                                            }
+                                        }
+                                    }
+                                },
+
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                    }
+                }
+            }

@@ -10,7 +10,8 @@ data class Book(
     val id: Int,
     val title: String,
     val author: String,
-    val read: Boolean = false
+    val read: Boolean = false,
+    val notes: String = ""
 )
 
 // Innehåller informationen som skärmen behöver.
@@ -58,7 +59,7 @@ class ShelfViewModel : ViewModel() {
         )
     }
 
-    // Ändrar status på den valda boken.
+    // Ändrar lässtatus på den valda boken.
     fun toggleRead(id: Int) {
         uiState = uiState.copy(
             books = uiState.books.map {
@@ -75,12 +76,16 @@ class ShelfViewModel : ViewModel() {
     // Returnerar null om boken inte hittas.
     fun findBook(id: Int?): Book? =
         uiState.books.find { it.id == id }
+
     // Tar bort boken som har det angivna id:t.
     fun removeBook(id: Int) {
         uiState = uiState.copy(
-            books = uiState.books.filter { it.id != id }
+            books = uiState.books.filter {
+                it.id != id
+            }
         )
     }
+
     // Återställer en borttagen bok på dess tidigare plats.
     fun restoreBook(book: Book, index: Int) {
         val books = uiState.books.toMutableList()
@@ -88,5 +93,18 @@ class ShelfViewModel : ViewModel() {
         books.add(index.coerceIn(0, books.size), book)
 
         uiState = uiState.copy(books = books)
+    }
+
+    // Uppdaterar anteckningen för den valda boken.
+    fun updateNotes(id: Int, notes: String) {
+        uiState = uiState.copy(
+            books = uiState.books.map {
+                if (it.id == id) {
+                    it.copy(notes = notes)
+                } else {
+                    it
+                }
+            }
+        )
     }
 }
