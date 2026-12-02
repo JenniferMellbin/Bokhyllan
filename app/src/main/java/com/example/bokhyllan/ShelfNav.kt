@@ -29,6 +29,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.example.bokhyllan.ui.theme.ForestGreen
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import com.example.bokhyllan.ui.theme.Cream
+import androidx.compose.foundation.layout.Arrangement
+import com.example.bokhyllan.ui.theme.Sand
+import com.example.bokhyllan.ui.theme.LightSage
+import com.example.bokhyllan.ui.theme.WarmWhite
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarResult
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.WindowInsets
 
 
 // Rutt till bokhyllans huvudskärm.
@@ -52,6 +72,8 @@ fun BookDetailScreen(
 
     Column(
         modifier = Modifier
+            .fillMaxSize()
+            .background(Cream)
             .statusBarsPadding()
             .padding(16.dp)
     ) {
@@ -105,6 +127,42 @@ fun AboutScreen(onBack: () -> Unit) {
         Text("Bokhyllan, version 1")
     }
 }
+// Skapar ett återanvändbart statistikkort.
+@Composable
+fun StatCard(
+    title: String,
+    count: Int,
+    backgroundColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = backgroundColor
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = count.toString(),
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = ForestGreen
+            )
+
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                color = ForestGreen
+            )
+        }
+    }
+}
     // Bestämmer vad som visas på bokhyllans huvudskärm.
     @Composable
     fun ShelfScreen(
@@ -139,6 +197,27 @@ fun AboutScreen(onBack: () -> Unit) {
                     .fillMaxWidth()
                     .padding(bottom = 24.dp)
             )
+            // Visar statistik över antal böcker och lästa böcker.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatCard(
+                    title = "Antal böcker",
+                    count = state.books.size,
+                    backgroundColor = Sand,
+                    modifier = Modifier.weight(1f)
+                )
+
+                StatCard(
+                    title = "Lästa böcker",
+                    count = state.books.count { it.read },
+                    backgroundColor = LightSage,
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
             // Textfält där användaren skriver bokens titel.
             OutlinedTextField(
@@ -164,24 +243,117 @@ fun AboutScreen(onBack: () -> Unit) {
             Button(onClick = onAboutClick) {
                 Text("Om appen")
             }
-            // Visar böckerna i en scrollbar lista.
-            LazyColumn {
+            // Visar rubriken och antalet böcker i listan.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Mina böcker",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ForestGreen
+                )
 
-                // Går igenom böckerna och använder deras id som nyckel.
+                Text(
+                    text = "${state.books.size} böcker",
+                    fontSize = 14.sp,
+                    color = ForestGreen
+                )
+            }
+
+// Visar ett meddelande om bokhyllan är tom.
+            if (state.books.isEmpty()) {
+                Text(
+                    text = "Din bokhylla är tom. Lägg till din första bok!",
+                    color = ForestGreen,
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
+            }
+            // Visar böckerna som individuella bokkort.
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 items(state.books, key = { it.id }) { book ->
 
-                    // Visar bokens titel och gör raden klickbar.
-                    Text(
-                        text = (if (book.read) "✓ " else "") + book.title,
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onBookClick(book.id) }
-                            .padding(16.dp)
-                    )
+                            .clickable { onBookClick(book.id) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = WarmWhite
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // Visar en bokikon med rundad bakgrund.
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .background(LightSage, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "📖",
+                                    fontSize = 30.sp
+                                )
+                            }
+
+                            // Visar information om boken.
+                            Column {
+                                Text(
+                                    text = book.title,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ForestGreen
+                                )
+
+                                Text(
+                                    text = "Författare: ${book.author}",
+                                    fontSize = 14.sp,
+                                    color = ForestGreen
+                                )
+
+                                Text(
+                                    text = if (book.read) "✓ Läst" else "Inte läst ännu",
+                                    fontSize = 12.sp,
+                                    color = ForestGreen,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                            }
+                        }
+
+                            // Visar bokens författare.
+                            Text(
+                                text = "Författare: ${book.author}",
+                                fontSize = 14.sp,
+                                color = ForestGreen
+                            )
+
+                            // Visar om boken är läst eller inte.
+                            Text(
+                                text = if (book.read) "✓ Läst" else "Inte läst ännu",
+                                fontSize = 12.sp,
+                                color = ForestGreen,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
+                    }
                 }
             }
-        }
-    }
+            }
+
+
 
     // Hanterar navigationen mellan appens skärmar.
     @Composable
@@ -193,48 +365,87 @@ fun AboutScreen(onBack: () -> Unit) {
         // Skapar en gemensam ViewModel för skärmarna.
         val viewModel: ShelfViewModel = viewModel()
 
-        // Bestämmer vilka skärmar som finns och vilken som visas först.
-        NavHost(
-            navController = navController,
-            startDestination = ShelfRoute
-        ) {
+        // Hanterar appens Snackbar-meddelanden.
+        val snackbarHostState = remember { SnackbarHostState() }
 
-            // Kopplar ShelfRoute till bokhyllans huvudskärm.
-            composable<ShelfRoute> {
-                ShelfScreen(
-                    state = viewModel.uiState,
-                    onNewTitleChange = { viewModel.onNewTitleChange(it) },
-                    onAdd = { viewModel.addBook() },
-                    // Navigerar till bokskärmen och skickar med bokens id.
-                    onBookClick = { id -> navController.navigate(BookRoute(bookId = id)) },
-                    onAboutClick = { navController.navigate(AboutRoute) }
-                )
+// Gör det möjligt att starta en coroutine.
+        val scope = rememberCoroutineScope()
+
+        // Skapar en layout som kan visa Snackbar.
+        Scaffold(
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState)
+            },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { innerPadding ->
+
+            // Bestämmer vilka skärmar som finns och vilken som visas först.
+            NavHost(
+                navController = navController,
+                startDestination = ShelfRoute,
+                modifier = Modifier.padding(innerPadding)
+            ) {
+
+                // Kopplar ShelfRoute till bokhyllans huvudskärm.
+                composable<ShelfRoute> {
+                    ShelfScreen(
+                        state = viewModel.uiState,
+                        onNewTitleChange = { viewModel.onNewTitleChange(it) },
+                        onAdd = { viewModel.addBook() },
+                        // Navigerar till bokskärmen och skickar med bokens id.
+                        onBookClick = { id -> navController.navigate(BookRoute(bookId = id)) },
+                        onAboutClick = { navController.navigate(AboutRoute) }
+                    )
+                }
+
+                composable<BookRoute> { entry ->
+
+                    // Läser rutten som innehåller bokens id.
+                    val route = entry.toRoute<BookRoute>()
+
+                    // Letar efter rätt bok i ViewModel.
+                    val book = viewModel.findBook(route.bookId)
+
+                    // Skickar den valda boken till detaljskärmen.
+                    BookDetailScreen(
+                        book = book,
+                        onToggleRead = { viewModel.toggleRead(it) },
+
+                        onDelete = {
+                            // Hämtar boken som ska tas bort.
+                            val deletedBook = viewModel.findBook(route.bookId)
+
+                            if (deletedBook != null) {
+
+                                // Sparar bokens placering i listan.
+                                val index = viewModel.uiState.books.indexOfFirst {
+                                    it.id == deletedBook.id
+                                }
+
+                                // Tar bort boken och navigerar tillbaka.
+                                viewModel.removeBook(deletedBook.id)
+                                navController.popBackStack()
+
+                                // Visar ett meddelande med möjlighet att ångra.
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "Boken har tagits bort",
+                                        actionLabel = "Ångra",
+                                        withDismissAction = true
+                                    )
+
+                                    // Återställer boken om användaren trycker på Ångra.
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.restoreBook(deletedBook, index)
+                                    }
+                                }
+                            }
+                        },
+
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
             }
-
-            composable<BookRoute> { entry ->
-
-                // Läser rutten som innehåller bokens id.
-                val route = entry.toRoute<BookRoute>()
-
-                // Letar efter rätt bok i ViewModel.
-                val book = viewModel.findBook(route.bookId)
-
-                // Skickar den valda boken till detaljskärmen.
-                BookDetailScreen(
-                    book = book,
-                    onToggleRead = { viewModel.toggleRead(it) },
-
-                    onDelete = {
-                        // Tar bort den valda boken från listan.
-                        viewModel.removeBook(route.bookId)
-
-                        // Navigerar tillbaka till bokhyllan.
-                        navController.popBackStack()
-                    },
-
-                    onBack = { navController.popBackStack() }
-                )
         }
-
-    }
     }

@@ -81,4 +81,12 @@ class ShelfViewModel : ViewModel() {
             books = uiState.books.filter { it.id != id }
         )
     }
+    // Återställer en borttagen bok på dess tidigare plats.
+    fun restoreBook(book: Book, index: Int) {
+        val books = uiState.books.toMutableList()
+
+        books.add(index.coerceIn(0, books.size), book)
+
+        uiState = uiState.copy(books = books)
+    }
 }
